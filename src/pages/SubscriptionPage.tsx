@@ -31,6 +31,7 @@ import {
 } from '../services/modeSubscriptions';
 import { setBookingMode } from '../services/auth';
 import { useAuthStore } from '../stores/authStore';
+import { isAdminEmail } from '../services/admin';
 import type { BookingMode, ModeSubscription } from '../types';
 import Card from '../components/ui/Card';
 import Button from '../components/ui/Button';
@@ -79,6 +80,8 @@ export default function SubscriptionPage({ embedded = false }: { embedded?: bool
 
   const currentMode = currentBookingMode(user);
   const requestedMode = searchParams.get('mode');
+  // La cuenta de admin usa los dos sistemas gratis para siempre
+  const freeAdmin = isAdminEmail(user?.email);
 
   const chooseZone = (zone: PaymentZone) => {
     setZoneOverride(zone);
@@ -170,15 +173,17 @@ export default function SubscriptionPage({ embedded = false }: { embedded?: bool
   });
 
   const currentSub = getModeSub(modeSubs, currentMode);
-  const currentBlocked = currentSub
-    ? !['active', 'trial'].includes(currentSub.status) ||
-      (currentSub.status === 'trial' &&
-        !!currentSub.trial_ends_at &&
-        new Date(currentSub.trial_ends_at).getTime() <= Date.now()) ||
-      (currentSub.status === 'active' &&
-        !!currentSub.subscription_ends_at &&
-        new Date(currentSub.subscription_ends_at).getTime() <= Date.now())
-    : false;
+  const currentBlocked =
+    !freeAdmin &&
+    (currentSub
+      ? !['active', 'trial'].includes(currentSub.status) ||
+        (currentSub.status === 'trial' &&
+          !!currentSub.trial_ends_at &&
+          new Date(currentSub.trial_ends_at).getTime() <= Date.now()) ||
+        (currentSub.status === 'active' &&
+          !!currentSub.subscription_ends_at &&
+          new Date(currentSub.subscription_ends_at).getTime() <= Date.now())
+      : false);
 
   const payLabel = isArgentina ? 'Pagar con Mercado Pago' : 'Pagar con PayPal';
 
@@ -245,8 +250,10 @@ export default function SubscriptionPage({ embedded = false }: { embedded?: bool
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         {MODES.map((m) => {
           const sub = getModeSub(modeSubs, m.value) as ModeSubscription | null;
-          const state = modeState(sub);
-          const usable = state.kind === 'active' || state.kind === 'trial';
+          const state = freeAdmin
+            ? { kind: 'active' as const, label: 'Gratis para siempre', endsAt: null }
+            : modeState(sub);
+          const usable = freeAdmin || state.kind === 'active' || state.kind === 'trial';
           const isCurrent = currentMode === m.value;
           const highlighted = requestedMode === m.value;
           const Icon = m.icon;
@@ -310,7 +317,7 @@ export default function SubscriptionPage({ embedded = false }: { embedded?: bool
               {/* Acciones */}
               {state.kind === 'active' ? (
                 <Button variant="secondary" className="w-full" disabled icon={<Check size={16} />}>
-                  Suscripción activa
+                  {freeAdmin ? 'Gratis para siempre' : 'Suscripción activa'}
                 </Button>
               ) : state.kind === 'trial' ? (
                 <div className="text-center text-xs text-[#9CA3AF] py-2">

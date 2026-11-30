@@ -26,6 +26,7 @@ import { useAuthStore } from '../stores/authStore';
 import { updateBusiness } from '../services/business';
 import { setBookingMode } from '../services/auth';
 import { getModeSub, modeState } from '../services/modeSubscriptions';
+import { isAdminEmail } from '../services/admin';
 import AccountPage from './AccountPage';
 import SupportPage from './SupportPage';
 import SubscriptionPage from './SubscriptionPage';
@@ -477,8 +478,10 @@ export default function SettingsPage() {
             // Estado de la suscripción de ESTE sistema
             const sub = getModeSub(modeSubs, opt.value);
             const state = modeState(sub);
+            // La cuenta de admin entra a los dos sistemas siempre gratis
+            const freeAdmin = isAdminEmail(user?.email);
             const blocked =
-              state.kind !== 'active' && state.kind !== 'trial';
+              !freeAdmin && state.kind !== 'active' && state.kind !== 'trial';
 
             return (
               <button
@@ -524,7 +527,9 @@ export default function SettingsPage() {
                   >
                     {blocked
                       ? 'Bloqueado · Habilitar o pagar'
-                      : state.label}
+                      : freeAdmin && state.kind !== 'active'
+                        ? 'Gratis para siempre'
+                        : state.label}
                   </p>
                 )}
               </button>

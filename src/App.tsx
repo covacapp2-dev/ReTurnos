@@ -5,6 +5,7 @@ import LoadingSpinner from './components/ui/LoadingSpinner';
 import BusinessBootstrap from './components/BusinessBootstrap';
 import SubscriptionBlocked from './components/SubscriptionBlocked';
 import { hasActiveAccess } from './services/subscription';
+import { isAdminEmail } from './services/admin';
 import { currentBookingMode, getModeSub } from './services/modeSubscriptions';
 
 const LoginPage = lazy(() => import('./pages/LoginPage'));
@@ -65,10 +66,17 @@ function ProtectedRoute({ requireBusiness = true }: { requireBusiness?: boolean 
 
   // Cada sistema tiene su propia suscripción: si el que está usando
   // está vencido o bloqueado, se corta el acceso (salvo para pagar).
+  // La cuenta de administración (solo una) entra siempre gratis.
   const bookingMode = currentBookingMode(user);
   const modeSub = getModeSub(modeSubs, bookingMode);
+  const isFreeAdmin = isAdminEmail(user.email);
 
-  if (requireBusiness && business && !hasActiveAccess(business, bookingMode, modeSub)) {
+  if (
+    requireBusiness &&
+    business &&
+    !isFreeAdmin &&
+    !hasActiveAccess(business, bookingMode, modeSub)
+  ) {
     const path = location.pathname;
     const canPay = path.startsWith('/subscription') || path.startsWith('/settings');
     if (!canPay) {
